@@ -69,6 +69,7 @@ th .ar{color:var(--accent)}
 th.grp{text-align:center;border-left:1px solid var(--border)}
 td.l,th.l{text-align:left}
 .tw table tr>:first-child{position:sticky;left:0;background:var(--surface);z-index:2} .tw thead tr>:first-child{background:var(--surface-2);z-index:3} td.bl,th.bl{border-left:1px solid var(--border)}
+.tw table.rkt tr>.rk{width:44px;min-width:44px;max-width:44px;box-sizing:border-box;text-align:right;color:var(--ink-3)} .tw table.rkt thead tr:last-child>:nth-child(2),.tw table.rkt tbody tr>:nth-child(2){position:sticky;left:44px;background:var(--surface);z-index:2} .tw table.rkt thead tr:last-child>:nth-child(2){background:var(--surface-2);z-index:3} .tw table.rkt tbody tr.avg>td:nth-child(-n+2){background:var(--surface-2)}
 tr.subrow td{color:var(--ink-2);font-size:13px} tr.subrow td.l{padding-left:26px}
 tr.avg td{font-style:italic;color:var(--ink-2);background:var(--surface-2)}
 tr.hl td{font-weight:650}
@@ -299,13 +300,13 @@ function sortTable(id, cols, rows, opts={}){
     const c = typeof va==="string"? va.localeCompare(vb) : va-vb;
     return st.dir===1? c : -c;
   });
-  let h = `<div class="tw" style="max-height:${opts.maxH||"none"}"><table id="${id}">`;
-  if(opts.groups) h += `<thead><tr>${opts.groups.map(g=>`<th class="${g.cls||""} grp" colspan="${g.span}">${esc(g.label)}</th>`).join("")}</tr>`;
+  let h = `<div class="tw" style="max-height:${opts.maxH||"none"}"><table id="${id}"${opts.rank?' class="rkt"':""}>`;
+  if(opts.groups) h += `<thead><tr>${opts.groups.map((g,gi)=>`<th class="${g.cls||""} grp" colspan="${g.span+(opts.rank&&gi===0?1:0)}">${esc(g.label)}</th>`).join("")}</tr>`;
   else h += `<thead>`;
-  h += `<tr>${cols.map(c=>`<th class="s ${c.cls||""}" data-k="${esc(c.k)}" ${c.title?`title="${esc(c.title)}"`:""}>${c.label}${c.k===st.k?` <span class="ar">${st.dir===1?"▲":"▼"}</span>`:""}</th>`).join("")}</tr></thead><tbody>`;
-  if(opts.pinned) h += opts.pinned;
-  if(!sorted.length) h += `<tr><td colspan="${cols.length}" class="empty">No rows match these filters.</td></tr>`;
-  (opts.slice? sorted.slice(opts.slice[0],opts.slice[1]) : sorted).forEach((r,i)=>{ h += `<tr class="${opts.rowCls?opts.rowCls(r):""}">${cols.map(c=>c.fmt(r,i)).join("")}</tr>`; });
+  h += `<tr>${opts.rank?'<th class="rk" title="Rank in the current sort and filters">#</th>':""}${cols.map(c=>`<th class="s ${c.cls||""}" data-k="${esc(c.k)}" ${c.title?`title="${esc(c.title)}"`:""}>${c.label}${c.k===st.k?` <span class="ar">${st.dir===1?"▲":"▼"}</span>`:""}</th>`).join("")}</tr></thead><tbody>`;
+  if(opts.pinned) h += opts.rank? opts.pinned.replace(/<tr([^>]*)>/g,'<tr$1><td class="rk"></td>') : opts.pinned;
+  if(!sorted.length) h += `<tr><td colspan="${cols.length+(opts.rank?1:0)}" class="empty">No rows match these filters.</td></tr>`;
+  (opts.slice? sorted.slice(opts.slice[0],opts.slice[1]) : sorted).forEach((r,i)=>{ h += `<tr class="${opts.rowCls?opts.rowCls(r):""}">${opts.rank?`<td class="rk">${i+1+(opts.slice?opts.slice[0]:0)}</td>`:""}${cols.map(c=>c.fmt(r,i)).join("")}</tr>`; });
   h += `</tbody></table></div>`;
   return h;
 }
@@ -917,7 +918,7 @@ function pageTeamLB(){
       cols.push({k:"p_"+b,label:def?"PPP allowed":"PPP",fmt:r=>td(f3(r["p_"+b])),val:r=>r["p_"+b]});
       cols.push({k:"pp_"+b,label:"Eff. %ile",fmt:r=>pcell(r["pp_"+b],"eff"),val:r=>r["pp_"+b],title:def?"100 = fewest points allowed per play":"100 = most efficient in D-I"});
     });
-    body=sortTable(id,cols,rows,{sortK:"ppp",dir:def?1:-1,groups,maxH:"75vh"})+`<p class="note">Freq %ile = how often vs. D-I (style, single blue scale). Eff. %ile = PPP vs. D-I: blue = better than median, red = worse${def?"; on defense, 100 = fewest points allowed per play":""}. Scroll sideways for Transition and Putbacks. Pick a single bucket above for plays, points and per-game columns.</p>`;
+    body=sortTable(id,cols,rows,{rank:true,sortK:"ppp",dir:def?1:-1,groups,maxH:"75vh"})+`<p class="note">Freq %ile = how often vs. D-I (style, single blue scale). Eff. %ile = PPP vs. D-I: blue = better than median, red = worse${def?"; on defense, 100 = fewest points allowed per play":""}. Scroll sideways for Transition and Putbacks. Pick a single bucket above for plays, points and per-game columns.</p>`;
   } else if(tlb.bucket==="__sc"){
     const rows=(def?D.team_defense_selfcreation:D.team_offense_selfcreation).filter(r=>(!tlb.conf||confOf(r.team)===tlb.conf)&&ZF(r.team));
     const cols=[teamCell,confCell,archCell,
@@ -937,7 +938,7 @@ function pageTeamLB(){
       {k:"shortroll_ast_pg",label:"Short-roll ast/G",fmt:r=>td(f2(r.shortroll_ast_pg)),val:r=>r.shortroll_ast_pg},
       {k:"postup_ast_pg",label:"Post-up ast/G",fmt:r=>td(f2(r.postup_ast_pg)),val:r=>r.postup_ast_pg},
       {k:"highlow_ast_pg",label:"High-low ast/G",fmt:r=>td(f2(r.highlow_ast_pg)),val:r=>r.highlow_ast_pg}];
-    body=sortTable(id,cols,rows,{sortK:"sc_ast_rate",dir:-1,maxH:"75vh"})+`<p class="note">${def?"Defense: these are opponents' numbers against this team. SC assist rate and Kick-outs/G %ile: 100 = opponents assist the most against this team; shaded red when the defense allows more than most teams, blue when it allows fewer.":"SC assist rate %ile: 100 = highest assist rate in D-I."} SC TOV rate %ile: ${def?"100 = forces the most Self-Creation turnovers":"100 = fewest Self-Creation turnovers"}. Kick-outs are assisted catch-and-shoot 3s from an On-Ball Guard (already counted in SC assists, not added again); Kick-out PPP is the PPP of those catch-and-shoot 3s, misses included${def?", 100 = allows the fewest points":""}.</p>`;
+    body=sortTable(id,cols,rows,{rank:true,sortK:"sc_ast_rate",dir:-1,maxH:"75vh"})+`<p class="note">${def?"Defense: these are opponents' numbers against this team. SC assist rate and Kick-outs/G %ile: 100 = opponents assist the most against this team; shaded red when the defense allows more than most teams, blue when it allows fewer.":"SC assist rate %ile: 100 = highest assist rate in D-I."} SC TOV rate %ile: ${def?"100 = forces the most Self-Creation turnovers":"100 = fewest Self-Creation turnovers"}. Kick-outs are assisted catch-and-shoot 3s from an On-Ball Guard (already counted in SC assists, not added again); Kick-out PPP is the PPP of those catch-and-shoot 3s, misses included${def?", 100 = allows the fewest points":""}.</p>`;
   } else {
     const rows=LT.map(t=>getRow(teamRows(side,t),tlb.bucket,tlb.sub)).filter(Boolean);
     const av=avgRow(side,tlb.bucket,tlb.sub);
@@ -947,7 +948,7 @@ function pageTeamLB(){
     let pinned = av? pinRow("D-I average",av) : "";
     if(tlb.conf && rows.length){ const m=k=>rows.reduce((x,r)=>x+(r[k]||0),0)/rows.length; const pl=rows.reduce((x,r)=>x+(r.plays||0),0), pt=rows.reduce((x,r)=>x+(r.points||0),0);
       pinned = pinRow(tlb.conf+" average",{freq:m("freq"),freq_halfcourt:BUCKETS.includes(tlb.bucket)?m("freq_halfcourt"):null,plays_pg:m("plays_pg"),ppg:m("ppg"),tov_rate:m("tov_rate"),ppp:pl?pt/pl:null}) + pinned; }
-    body=sortTable(id,cols,rows,{sortK:"ppp",dir:def?1:-1,pinned,maxH:"75vh"})+`<p class="note">The average rows stay pinned${tlb.conf?" (conference average: mean of its teams; PPP pooled)":""}. ${def?"On defense, PPP %ile 100 = fewest points allowed per play; Freq %ile 100 = opponents run it most often.":"PPP %ile 100 = most efficient in D-I; Freq %ile 100 = runs it most often."}</p>`;
+    body=sortTable(id,cols,rows,{rank:true,sortK:"ppp",dir:def?1:-1,pinned,maxH:"75vh"})+`<p class="note">The average rows stay pinned${tlb.conf?" (conference average: mean of its teams; PPP pooled)":""}. ${def?"On defense, PPP %ile 100 = fewest points allowed per play; Freq %ile 100 = opponents run it most often.":"PPP %ile 100 = most efficient in D-I; Freq %ile 100 = runs it most often."}</p>`;
   }
   app.innerHTML=`<h1>Team leaderboard: ${def?"Defense":"Offense"}</h1><p class="sub">${tlb.conf?`${esc(tlb.conf)}: ${LT.length} teams`:(def&&tlb.zone?`${LT.length} D-I teams with the Zone tendency tag`:`All ${TEAMS.length} D-I teams`)}. Percentiles rank against all of D-I. Click any column header to sort.</p>
    <div class="controls"><div class="seg" id="sideSeg"><button data-s="off" class="${!def?"on":""}">Team Offense</button><button data-s="def" class="${def?"on":""}">Team Defense</button></div>
@@ -995,7 +996,7 @@ function pagePlayerLB(){
       return `<td data-tip="${esc(t)}"><span class="pc" style="${shade}">${mFmt(v)}</span></td>`;};
     const cols=[nameCell,teamCell,confCell,roleCell,{k:"games",label:"G",fmt:p=>td(f0(p.games)),val:p=>p.games},{k:"plays_pg",label:"Plays/G",fmt:p=>td(f1(p.plays_pg)),val:p=>p.plays_pg},{k:"ppg",label:"Pts/G",fmt:p=>td(f1(p.ppg)),val:p=>p.ppg},{k:"ppp",label:"PPP",fmt:p=>td(f3(p.ppp)),val:p=>p.ppp},
       ...ALLB.filter(b=>b!=="Other").map((b,i)=>({k:"m_"+b,label:SHORT[b],cls:i===0?"bl":"",title:b+": "+mLab,fmt:p=>cell(p,b).replace("<td",i===0?'<td class="bl"':"<td"),val:p=>{const r=getRow(p.rows,b); return r?mGet(r):null;}}))];
-    body=`<div class="controls"><label>Show for each play type<select id="metSel">${Object.entries(M).map(([k,v])=>`<option value="${k}" ${plb.metric===k?"selected":""}>${v[0]}</option>`).join("")}</select></label></div>`+pagedTable(id+"_"+plb.metric,cols,rows,{sortK:"plays_pg",dir:-1,maxH:"70vh"})+`<p class="note">Hover any cell for that play type's full line. Pick a single play type above for every stat in its own sortable columns.</p>`;
+    body=`<div class="controls"><label>Show for each play type<select id="metSel">${Object.entries(M).map(([k,v])=>`<option value="${k}" ${plb.metric===k?"selected":""}>${v[0]}</option>`).join("")}</select></label></div>`+pagedTable(id+"_"+plb.metric,cols,rows,{rank:true,sortK:"plays_pg",dir:-1,maxH:"70vh"})+`<p class="note">Hover any cell for that play type's full line. Pick a single play type above for every stat in its own sortable columns.</p>`;
   } else if(plb.bucket==="__sc"){
     minLabel="Min SC plays";
     const rows=PLAYERS.filter(p=>p.sc&&pass(p)&&p.sc.sc_plays>=plb.min).map(p=>({...p.sc,team:p.team,player:p.player,role:p.role}));
@@ -1006,12 +1007,12 @@ function pagePlayerLB(){
       {k:"sc_tov_rate",label:"SC TOV rate",fmt:r=>td(fp(r.sc_tov_rate)),val:r=>r.sc_tov_rate},{k:"sc_ppp_incl_passing",label:"SC PPP incl. passing",fmt:r=>td(f3(r.sc_ppp_incl_passing)),val:r=>r.sc_ppp_incl_passing},
       {k:"shortroll_assists",label:"Short-roll ast",fmt:r=>td(f0(r.shortroll_assists)),val:r=>r.shortroll_assists},{k:"postup_assists",label:"Post-up ast",fmt:r=>td(f0(r.postup_assists)),val:r=>r.postup_assists},
       {k:"highlow_assists",label:"High-low ast",fmt:r=>td(f0(r.highlow_assists)),val:r=>r.highlow_assists}];
-    body=pagedTable(id,cols,rows,{sortK:"sc_ast_pg",dir:-1,maxH:"70vh"});
+    body=pagedTable(id,cols,rows,{rank:true,sortK:"sc_ast_pg",dir:-1,maxH:"70vh"});
   } else {
     minLabel="Min plays in bucket";
     const rows=PLAYERS.filter(pass).map(p=>{const r=getRow(p.rows,plb.bucket,plb.sub); return r?{...r,team:p.team,player:p.player,role:p.role}:null;}).filter(r=>r&&r.plays>=plb.min);
     const cols=[nameCell,teamCell,confCell,roleCell,...statCols({})];
-    body=pagedTable(id,cols,rows,{sortK:"ppp",dir:-1,maxH:"70vh"})+`<p class="note">Percentiles rank against D-I players with 10+ plays in the bucket; sub-bucket rows have no percentile.</p>`;
+    body=pagedTable(id,cols,rows,{rank:true,sortK:"ppp",dir:-1,maxH:"70vh"})+`<p class="note">Percentiles rank against D-I players with 10+ plays in the bucket; sub-bucket rows have no percentile.</p>`;
   }
   const tabs=[...ALLB.filter(b=>b!=="Other").map(b=>[b,SHORT[b]]),["__sc","SC passing"],["__overview","All play types"]];
   app.innerHTML=`<h1>Player leaderboard</h1><p class="sub">Every D-I player. Pick a play type for its full line (plays, points, frequency and efficiency percentiles vs. D-I, TOV%). Click any column header to sort.</p>
