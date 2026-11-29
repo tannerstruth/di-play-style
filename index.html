@@ -583,15 +583,14 @@ function gameSection(team,side,rowsSeason){
     const [ml,mg,mf]=M[gameUI.metric]||M.freq;
     h+=`<label>Show<select id="gMet">${Object.entries(M).map(([k,v])=>`<option value="${k}" ${gameUI.metric===k?"selected":""}>${v[0]}</option>`).join("")}</select></label></div>`;
     const BB=ALLB.filter(b=>b!=="Other");
-    const OG=new Map((gameList(team,def?"off":"def")||[]).map(g=>[g.game_id,g]));
     const gtot=g=>{ if(!g) return null; const a=g.rows.filter(x=>x.sub==="All"); const pl=a.reduce((s,x)=>s+(x.plays||0),0), pt=a.reduce((s,x)=>s+(x.points||0),0); return {plays:pl,points:pt,ppp:pl?pt/pl:null}; };
     const sOff=totals(teamRows("off",team)), sDef=totals(teamRows("def",team));
     const tshade=(v,av,isDef)=>{ if(!isNum(v)||!isNum(av)) return ""; let d=(v-av)/0.25; if(isDef) d=-d; d=Math.max(-1,Math.min(1,d)); return `background:rgba(${d>=0?css("--pos"):css("--neg")},${(Math.abs(d)*0.5).toFixed(3)})`; };
-    const tcells=g=>{ const o=gtot(def?OG.get(g.game_id):g), d=gtot(def?g:OG.get(g.game_id));
+    const tcells=g=>{ /*game_totals_v2*/
       const c=(t,lab,isDef,first)=>{ if(!t) return `<td class="${first?"bl":""}">—</td><td>—</td>`; const tt=`<b>${esc(g.date)} ${esc(g.opponent)} · ${lab}</b>${f1(t.plays)} plays, ${f0(t.points)} pts · PPP ${f3(t.ppp)}<br>Season: ${f1((isDef?sDef:sOff).plays_pg)} plays/G, PPP ${f3((isDef?sDef:sOff).ppp)}`;
         return `<td class="${first?"bl":""}" data-tip="${esc(tt)}">${f1(t.plays)}</td><td data-tip="${esc(tt)}"><span class="pc" style="${tshade(t.ppp,(isDef?sDef:sOff).ppp,isDef)}">${f3(t.ppp)}</span></td>`; };
-      return c(o,"Offense",false,true)+c(d,"Defense",true,true); };
-    const tth=`<th class="bl" title="Offensive plays in the game (all play types)">Plays</th><th title="Points per play scored, all play types">PPP</th><th class="bl" title="Opponent plays in the game (all play types)">Opp plays</th><th title="Points per play allowed, all play types">PPP allowed</th>`;
+      return def?c(gtot(g),"Defense",true,true):c(gtot(g),"Offense",false,true); };
+    const tth=def?`<th class="bl" title="Opponent plays in the game (all play types)">Opp plays</th><th title="Points per play allowed, all play types">PPP allowed</th>`:`<th class="bl" title="Offensive plays in the game (all play types)">Plays</th><th title="Points per play scored, all play types">PPP</th>`;
     const shade=(b,r)=>{ if(!r) return ""; const sr=getRow(rowsSeason,b);
       if(gameUI.metric==="ppp"){ const av=sr?sr.ppp:null; if(!isNum(av)||!isNum(r.ppp)||r.plays<3) return ""; let d=(r.ppp-av)/0.4; if(def) d=-d; d=Math.max(-1,Math.min(1,d)); return `background:rgba(${d>=0?css("--pos"):css("--neg")},${(Math.abs(d)*0.5).toFixed(3)})`; }
       if(gameUI.metric==="freq"){ const av=sr?sr.freq:null; if(!isNum(av)||!isNum(r.freq)) return ""; const d=Math.max(-1,Math.min(1,(r.freq-av)/Math.max(av,4))); return d>0?`background:rgba(${css("--seq")},${(d*0.5).toFixed(3)})`:""; }
@@ -600,8 +599,8 @@ function gameSection(team,side,rowsSeason){
     games.forEach(g=>{ h+=`<tr>${gcell(g)}${tcells(g)}${BB.map((b,i)=>{const r=g.rows.find(x=>x.bucket===b&&x.sub==="All"); const v=r?mg(r):null;
       const tt=r?`<b>${esc(g.date)} ${esc(g.opponent)} · ${esc(b)}</b>${f1(r.plays)} plays, ${f1(r.points)} pts<br>Freq ${fp(r.freq)} · PPP ${f3(r.ppp)} · TOV ${fp(r.tov_rate)}`:"";
       return `<td class="${i===0?"bl":""}" ${tt?`data-tip="${esc(tt)}"`:""}><span class="pc" style="${shade(b,r)}">${isNum(v)?mf(v):"—"}</span></td>`;}).join("")}</tr>`; });
-    h+=`<tr class="avg"><td class="l" colspan="3">Season</td><td class="bl" title="Per game">${f1(sOff.plays_pg)}</td><td>${f3(sOff.ppp)}</td><td class="bl" title="Per game">${f1(sDef.plays_pg)}</td><td>${f3(sDef.ppp)}</td>${BB.map((b,i)=>{const r=getRow(rowsSeason,b); const v=r?mg(r):null; return `<td class="${i===0?"bl":""}">${isNum(v)?mf(v):"—"}</td>`;}).join("")}</tr></tbody></table></div>`;
-    h+=`<p class="note">${gameUI.metric==="ppp"?`Shading compares each game to the team's own season ${def?"PPP allowed (blue = held opponents below it)":"PPP in that play type (blue = above, red = below)"}; games with fewer than 3 plays are not shaded.`:gameUI.metric==="freq"?"Blue = the play type was used more than the team's season rate in that game.":""} Plays / PPP and Opp plays / PPP allowed are the whole game, every play type, on both ends (season row: plays per game); PPP is shaded against the team's season PPP, PPP allowed against its season PPP allowed (blue = better). Hover any cell for the full line. Games vs. D-I opponents only.</p>`;
+    h+=`<tr class="avg"><td class="l" colspan="3">Season</td><td class="bl" title="Per game">${f1((def?sDef:sOff).plays_pg)}</td><td>${f3((def?sDef:sOff).ppp)}</td>${BB.map((b,i)=>{const r=getRow(rowsSeason,b); const v=r?mg(r):null; return `<td class="${i===0?"bl":""}">${isNum(v)?mf(v):"—"}</td>`;}).join("")}</tr></tbody></table></div>`;
+    h+=`<p class="note">${gameUI.metric==="ppp"?`Shading compares each game to the team's own season ${def?"PPP allowed (blue = held opponents below it)":"PPP in that play type (blue = above, red = below)"}; games with fewer than 3 plays are not shaded.`:gameUI.metric==="freq"?"Blue = the play type was used more than the team's season rate in that game.":""} ${def?"Opp plays and PPP allowed":"Plays and PPP"} cover the whole game, every play type (season row: plays per game); ${def?"PPP allowed":"PPP"} is shaded against the team's season ${def?"PPP allowed (blue = held opponents below it)":"PPP (blue = above)"}. Hover any cell for the full line. Games vs. D-I opponents only.</p>`;
   } else {
     const [b,sb]=gameUI.pick.split("|"); const sub=sb||"All";
     h+=`</div>`;
